@@ -1,5 +1,7 @@
 # CL1 점검 — CI 저장소 관리 · Baseline 포함 (v1.6)
 
+> **로그인·서버 주소는 모든 도구 공통 (2026-12-10~)** — 로그인 정보는 `automation\set_login.bat` 한 번만 입력, 서버 주소(Confluence·Codebeamer·Jira·CI List 페이지)는 `automation\servers.json` 한 파일. 저장 확인: `python ..\common_login.py --show`
+
 체크리스트 **CL1** 자동화. CI list의 CI마다 두 가지를 확인합니다.
 
 | 확인 | 내용 | NOK |
@@ -17,8 +19,8 @@
    - `cl1.baseline.project_id` — Baselines 화면 주소 `/cb/project/171/baselines`의 **171**
    - `cl1.baseline.keywords` — Baselines 화면 검색어 (`["ADCU50"]`, 대소문자 무관)
    - `cl1.baseline.name_must_contain` — 이름에 꼭 들어가야 하는 말 (기본 `["PBL"]`, 아래 참고)
-2. `setup.bat` → (선택) `set_login.bat` → `doctor.bat`
-   - 추적성 도구에서 `set_login.bat`으로 저장한 ID/PW가 있으면 그대로 씁니다
+2. `setup.bat` → (선택) `..\set_login.bat`(automation 폴더) → `doctor.bat`
+   - `automation\set_login.bat`으로 저장한 공통 ID/PW를 씁니다
    - `doctor.bat`이 보여주는 **Baseline 이름과 산출물 목록이 화면(Properties)과 같은지** 확인
 
 ## 매번

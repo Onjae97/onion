@@ -1,0 +1,16 @@
+{
+  "project": "MYPROJECT",
+  "confluence": {
+    "base": "https://confluence.example.com",
+    "ci_list_page_id": "000000000",
+    "login_path": "/login.action"
+  },
+  "codebeamer": {
+    "base": "https://codebeamer.example.com/cb",
+    "login_path": "/login.spr"
+  },
+  "jira": {
+    "base": "https://jira.example.com",
+    "login_path": "/login.jsp"
+  }
+}

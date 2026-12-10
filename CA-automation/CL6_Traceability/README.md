@@ -1,5 +1,7 @@
 # AUTO-001 추적성 Gap Matrix — 사용 안내
 
+> **로그인·서버 주소는 모든 도구 공통 (2026-12-10~)** — 로그인 정보는 `automation\set_login.bat` 한 번만 입력, 서버 주소(Confluence·Codebeamer·Jira·CI List 페이지)는 `automation\servers.json` 한 파일. 저장 확인: `python ..\common_login.py --show`
+
 더블클릭 한 번으로 아래를 자동으로 합니다.
 1. Confluence의 CI List 페이지에서 **가장 최근에 올라온** CI list 엑셀을 받음
 2. **PBL(O열) 값이 있고 Repository가 Codebeamer인** CI만 고름
@@ -22,10 +24,10 @@ API 토큰은 필요 없습니다. 프로그램 전용 브라우저 창에 **한
    - `✔ 점검 완료`가 나오면 준비 끝
 
 ## 자동 로그인 (선택)
-`set_login.bat` 실행 → Confluence·Codebeamer ID/PW 입력 (같은 계정이면 한 번만).
+`automation\set_login.bat` 실행 → Confluence·Codebeamer·Jira ID/PW 입력 (같은 계정이면 한 번만).
 - 비밀번호는 **Windows 자격 증명 관리자**에 암호화되어 저장되고, 이 PC의 이 Windows 계정에서만 읽힙니다. 파일·채팅 어디에도 남지 않습니다.
 - 이후 로그인 화면이 나오면 프로그램이 자동으로 입력합니다. 실행 중 Codebeamer 세션이 만료돼도 다시 로그인하고 이어서 진행합니다.
-- 비밀번호를 바꾸면 `set_login.bat`을 다시 실행. 삭제: `python traceability.py --clear-login`
+- 비밀번호를 바꾸면 `automation\set_login.bat`을 다시 실행. 삭제: `python ..\common_login.py --clear`
 - 저장된 정보가 없거나 자동 로그인이 실패하면 예전처럼 창에서 직접 로그인하라는 안내가 나옵니다.
 
 ## 매번

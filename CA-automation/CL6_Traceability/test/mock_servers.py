@@ -96,6 +96,21 @@ for _t, _its in ITEMS.items():
     for _it in _its:
         _it["tracker"] = {"id": _t, "type": "TrackerReference"}
 
+# 문서 보기 아웃라인 (ByTracker 장별 탭 시험용) — Tracker 1001만 장 구조, 나머지 Tracker는 평평(모두 최상위)
+#  1 Introduction(11, Folder) ─ 12 ─ 15 / 14 / 50 / 51 / 52      : parent 필드 없이 children으로만 알 수 있음
+#  2 Functional view(13, Information) ─ 16(Folder) ─ 17, 18 / 53~57 : 13은 Item 목록에 children이 없음 → /items/13/children 조회
+#  3 19 (장 제목 없이 바로 요구사항)
+OUTLINE_ROOTS = {1001: [11, 13, 19]}
+OUTLINE_KIDS = {11: [12, 14, 50, 51, 52], 12: [15], 13: [16, 53, 54, 55, 56, 57], 16: [17, 18]}
+_NAMES = {11: "Introduction", 13: "Functional view", 19: "Standalone req", 12: "Req A", 15: "Req A-1", 50: "Req only info"}
+for _it in ITEMS[1001]:
+    _it["name"] = _NAMES.get(_it["id"], f"Item {_it['id']}")
+    if _it["id"] in OUTLINE_KIDS and _it["id"] != 13:
+        _it["children"] = [{"id": c, "type": "TrackerItemReference"} for c in OUTLINE_KIDS[_it["id"]]]
+for _c in OUTLINE_KIDS[13] + OUTLINE_KIDS[16]:  # 13 아래는 일부만 parent 필드가 있음
+    if _c in (17, 53):
+        next(i for i in ITEMS[1001] if i["id"] == _c)["parent"] = {"id": 16 if _c == 17 else 13, "type": "TrackerItemReference"}
+
 
 def ref(target, kind="DownstreamTrackerItemReference"):
     """Codebeamer v3 연결 1건: id = 연결 번호, itemRevision.id = 상대 Item 번호"""
@@ -221,6 +236,19 @@ class Cb(H):
             pg, sz = int(q["page"][0]), int(q["pageSize"][0])
             all_ = [it for t in ts for it in ITEMS.get(t, [])]
             return self.send(200, {"page": pg, "pageSize": sz, "total": len(all_), "items": all_[(pg - 1) * sz: pg * sz]})
+        m = re.fullmatch(r"/cb/api/v3/trackers/(\d+)/children", p)
+        if m:
+            t = int(m.group(1))
+            if t not in ITEMS:
+                return self.send(404, {"m": "no tracker"})
+            ids = OUTLINE_ROOTS.get(t, [x["id"] for x in ITEMS[t]])
+            return self.send(200, {"page": 1, "pageSize": 500, "total": len(ids),
+                                   "itemRefs": [{"id": i, "type": "TrackerItemReference"} for i in ids]})
+        m = re.fullmatch(r"/cb/api/v3/items/(\d+)/children", p)
+        if m:
+            ids = OUTLINE_KIDS.get(int(m.group(1)), [])
+            return self.send(200, {"page": 1, "pageSize": 500, "total": len(ids),
+                                   "itemRefs": [{"id": i, "type": "TrackerItemReference"} for i in ids]})
         m = re.fullmatch(r"/cb/api/v3/trackers/(\d+)/fields", p)
         if m:
             return self.send(200, [{"id": 7, "name": "Type", "type": "ChoiceFieldReference"}, {"id": 3, "name": "Name"}])

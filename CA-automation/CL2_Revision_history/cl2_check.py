@@ -71,77 +71,20 @@ def is_codebeamer(ci):
 # =====================================================================
 # 1-1. 로그인 정보 (Windows 자격 증명 관리자 — 파일에 저장하지 않음)
 # =====================================================================
-CRED_SERVICE = "AUTO-CL2 revision-history"
-CRED_FALLBACKS = ("AUTO-CL1 ci-baseline", "AUTO-001 traceability")  # CL1·추적성 도구에 저장한 로그인 정보도 사용
+def _load_common():
+    """공통 로그인·서버 설정(automation/common_login.py): 같은 폴더 → 한 단계 위 폴더 (2026-12-10)"""
+    for d in (HERE, HERE.parent):
+        if (d / "common_login.py").exists():
+            if str(d) not in sys.path:
+                sys.path.insert(0, str(d))
+            import common_login  # noqa: E402
+            return common_login
+    raise SystemExit("✖ common_login.py를 찾지 못했습니다. 이 도구 폴더 바로 위(automation 폴더)에 common_login.py가 있어야 합니다.")
 
 
-def get_cred(name):
-    """저장된 ID/PW. CL2 전용 저장값이 없으면 CL1·추적성 도구(AUTO-001)에 저장한 값을 쓴다."""
-    try:
-        import keyring
-        for svc in (CRED_SERVICE,) + CRED_FALLBACKS:
-            user = keyring.get_password(svc, f"{name}:user")
-            pw = keyring.get_password(svc, f"{name}:{user}") if user else None
-            if user and pw:
-                return user, pw
-        return None
-    except Exception:  # noqa  keyring 미설치·접근 실패 → 수동 로그인
-        return None
-
-
-def _need_keyring():
-    try:
-        import keyring  # noqa: F401
-        return True
-    except ImportError:
-        print("✖ keyring 패키지가 없습니다. setup.bat을 먼저 실행한 뒤 다시 시도하세요.")
-        return False
-
-
-def set_login():
-    import getpass
-    if not _need_keyring():
-        return
-    import keyring
-    print("CL2 점검 로그인 정보 저장 — Windows 자격 증명 관리자에 암호화되어 이 Windows 계정에서만 읽힙니다.")
-    print("(비밀번호는 입력해도 화면에 표시되지 않습니다)\n")
-    saved = {}
-    for name in ("Confluence", "Codebeamer"):
-        if name == "Codebeamer" and saved:
-            if input("Codebeamer도 같은 ID/PW를 씁니까? (Y/n): ").strip().lower() in ("", "y", "yes", "ㅛ"):
-                saved[name] = saved["Confluence"]
-        if name not in saved:
-            u = input(f"{name} ID: ").strip()
-            p = getpass.getpass(f"{name} PW: ")
-            if not u or not p:
-                print(f"  {name}: 입력이 비어 건너뜀")
-                continue
-            saved[name] = (u, p)
-        u, p = saved[name]
-        old = keyring.get_password(CRED_SERVICE, f"{name}:user")
-        if old and old != u:
-            try:
-                keyring.delete_password(CRED_SERVICE, f"{name}:{old}")
-            except Exception:  # noqa
-                pass
-        keyring.set_password(CRED_SERVICE, f"{name}:user", u)
-        keyring.set_password(CRED_SERVICE, f"{name}:{u}", p)
-        print(f"  ✔ {name} 저장 ({u})")
-    print("\n완료. 비밀번호를 바꾸면 set_login.bat을 다시 실행하세요.")
-
-
-def clear_login():
-    if not _need_keyring():
-        return
-    import keyring
-    for name in ("Confluence", "Codebeamer"):
-        u = keyring.get_password(CRED_SERVICE, f"{name}:user")
-        for k in ([f"{name}:{u}"] if u else []) + [f"{name}:user"]:
-            try:
-                keyring.delete_password(CRED_SERVICE, k)
-            except Exception:  # noqa
-                pass
-    print("저장된 로그인 정보를 삭제했습니다.")
+_common = _load_common()
+CRED_SERVICE = _common.COMMON_SERVICE
+get_cred, set_login, clear_login = _common.get_cred, _common.set_login, _common.clear_login
 
 
 # =====================================================================
@@ -396,11 +339,51 @@ JS_TEXT = """async (u) => {
 }"""
 
 
+class ServerUnreachable(Exception):
+    """서버 접속 실패 — 사람이 읽을 안내를 담는다 (2026-12-10)"""
+
+
+def explain_error(e, server=""):
+    """흔한 오류 → 알아보기 쉬운 안내. 모르는 오류면 None."""
+    m = str(e)
+    who = f"{server} 서버" if server else "서버"
+    if re.search(r"ERR_CONNECTION_TIMED_OUT|ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_CONNECTION_CLOSED|"
+                 r"ERR_ADDRESS_UNREACHABLE|ERR_NETWORK_CHANGED|ERR_INTERNET_DISCONNECTED|ERR_TIMED_OUT|"
+                 r"Timeout \d+ms exceeded", m):
+        return (f"{who}에 접속할 수 없습니다 (응답 없음).\n"
+                "   → 브라우저(Chrome)에서 직접 열리는지 확인하세요. 브라우저에서도 안 열리면 서버 점검 또는 사내망·VPN 연결 문제입니다.\n"
+                "   → 접속이 정상화된 뒤 다시 실행하세요. (도구 문제가 아닙니다)")
+    if "ERR_NAME_NOT_RESOLVED" in m:
+        return (f"{who} 주소를 찾을 수 없습니다.\n"
+                "   → 사내망·VPN에 연결되어 있는지 확인하세요.\n"
+                "   → 계속되면 config.json의 서버 주소가 맞는지 확인하세요.")
+    if "ERR_CERT" in m:
+        return (f"{who}의 보안 인증서 오류입니다.\n"
+                "   → 브라우저에서 같은 경고가 나오는지 확인하고, 사내 IT 안내에 따라 인증서를 설치하세요.")
+    if "Failed to fetch" in m or "NetworkError" in m:
+        return (f"{who} 조회 중 연결이 끊겼습니다.\n"
+                "   → 네트워크(사내망·VPN) 상태를 확인하고 다시 실행하세요.")
+    if re.search(r"user data directory is already in use|ProcessSingleton|"
+                 r"Target page, context or browser has been closed|Browser closed|browser has disconnected", m, re.I):
+        return ("자동화용 브라우저 창이 닫혔거나, 이전 실행의 창이 아직 열려 있습니다.\n"
+                "   → 열려 있는 자동화 Chrome 창을 모두 닫고 다시 실행하세요. 실행 중에는 그 창을 닫지 마세요.")
+    if re.search(r"Executable doesn't exist|chrome.*not found|Chromium distribution 'chrome' is not found", m, re.I):
+        return ("Chrome을 찾을 수 없습니다.\n"
+                "   → PC에 Chrome이 설치되어 있는지 확인하고, setup.bat을 다시 실행하세요.")
+    return None
+
+
 class Session:
     def __init__(self, ctx, name, home_url, login_url="", interactive=True, cred=None):
         self.name, self.home, self.login_url, self.interactive, self.cred = name, home_url, login_url, interactive, cred
         self.page = ctx.new_page()
-        self.page.goto(home_url, wait_until="domcontentloaded")
+        try:
+            self.page.goto(home_url, wait_until="domcontentloaded")
+        except Exception as e:  # noqa
+            msg = explain_error(e, name)
+            if msg:
+                raise ServerUnreachable(f"{msg}\n   (주소: {home_url})") from e
+            raise
 
     def _eval(self, js, arg):
         """화면이 이동 중이면(로그인 직후 리다이렉트 등) 안정될 때까지 기다렸다 재시도"""
@@ -516,7 +499,7 @@ class Session:
                 if self.auto_login():
                     continue
             if self.cred and auto_tries >= 2:
-                log(f"   ⚠ {self.name} 자동 로그인 실패 — ID/PW가 바뀌었다면 set_login.bat을 다시 실행하세요")
+                log(f"   ⚠ {self.name} 자동 로그인 실패 — ID/PW가 바뀌었다면 automation 폴더의 set_login.bat을 다시 실행하세요")
             if not self.interactive:
                 raise NeedLogin(self.name)
             self.page.bring_to_front()
@@ -1532,6 +1515,7 @@ def main(argv=None):
     if not cfg_path.exists():
         raise ValueError(f"설정 파일이 없습니다: {cfg_path.name} — config.example.json을 복사해 config.json을 만들고 실제 값을 넣어 주세요.")
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    cfg = _common.apply_servers(cfg)  # 서버 주소: automation/servers.json
     cfg.setdefault("cl2", {})
     for d in (STATE, STATE / "ci_list", STATE / "debug"):
         d.mkdir(exist_ok=True)
@@ -1666,6 +1650,17 @@ if __name__ == "__main__":
     except (ApiError, ValueError) as e:
         log(f"✖ {e}")
         sys.exit(1)
+    except ServerUnreachable as e:
+        log(f"✖ {e}")
+        sys.exit(3)
     except KeyboardInterrupt:
         log("중단됨")
         sys.exit(130)
+    except Exception as e:  # noqa  — 흔한 오류는 안내로, 모르는 오류는 원문 그대로
+        msg = explain_error(e)
+        if not msg:
+            log("✖ 예상하지 못한 오류입니다. 아래 내용을 그대로 복사해 Claude에게 전달해 주세요.")
+            raise
+        log(f"✖ {msg}")
+        log(f"   (원래 오류: {str(e).strip().splitlines()[0][:200]})")
+        sys.exit(3)

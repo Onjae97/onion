@@ -1,0 +1,54 @@
+{
+  "project": "MYPROJECT",
+  "confluence": {
+    "base": "https://confluence.example.com",
+    "ci_list_page_id": "000000000",
+    "login_path": "/login.action"
+  },
+  "codebeamer": {
+    "base": "https://codebeamer.example.com/cb",
+    "login_path": "/login.spr"
+  },
+  "ci_list": {
+    "pbl_header": "PBL",
+    "pbl_fallback_column": "O",
+    "pbl_only": false
+  },
+  "date_control": {
+    "control_method_values": [
+      "Date"
+    ],
+    "rh_item_keywords": [
+      "Revision history",
+      "Revision histroy",
+      "개정 이력",
+      "변경 이력"
+    ],
+    "include_child_trackers": true,
+    "yy_range": [
+      15,
+      40
+    ],
+    "max_units": 300,
+    "page_size": 500,
+    "exclude_item_keywords": [
+      "Introduction",
+      "Information",
+      "Infomation",
+      "Filling Guide",
+      "작성지침",
+      "작성 지침"
+    ],
+    "na_ci_name_keywords": [
+      "Confirmation Measure"
+    ]
+  },
+  "browser": {
+    "channel": "chrome"
+  },
+  "batch_size": 10,
+  "output_dir": "output",
+  "excel": {
+    "visible": true
+  }
+}

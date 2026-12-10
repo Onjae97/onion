@@ -7,7 +7,7 @@ version: 1.6
 # CL1 점검 — CI 저장소 관리 · Baseline 포함
 
 AI 에이전트(Claude·Codex 등)가 이 도구를 실행·수정할 때 따르는 규칙이다.
-체크리스트 6번(추적성, `../CL6_Traceability`)과 **별개로 관리**한다 — 코드·설정·state를 공유하지 않는다 (로그인 자격 증명만 AUTO-001 저장값을 대체로 읽음).
+체크리스트 6번(추적성, `../CL6_Traceability`)과 **별개로 관리**한다 — 코드·설정·state를 공유하지 않는다 (로그인 정보·서버 주소만 공통 `../common_login.py`·`../servers.json` 사용, 2026-12-10).
 
 ## 판정 규칙 (사용자 확정 2026-11-23)
 1. CI list = Confluence CI List 페이지 첨부 중 **가장 최근 업로드된 엑셀** (추적성 도구와 같은 방식, DRM이면 Excel COM 읽기 전용).
@@ -44,7 +44,7 @@ AI 에이전트(Claude·Codex 등)가 이 도구를 실행·수정할 때 따르
 - **조회 실패 = 확인불가.** OK/NOK로 넘기지 않는다. Baseline을 못 읽으면 ②는 전부 확인불가.
 - **읽기 전용(GET).** **결과는 새 파일.** 공식 반영·서명은 사람이.
 - AI는 ASPICE 등급(N/P/L/F)을 판정하지 않는다 — 이 도구는 CI 단위 OK/NOK 근거만 만든다.
-- 비밀번호는 Windows 자격 증명 관리자(`AUTO-CL1 ci-baseline`, 없으면 `AUTO-001 traceability`)에만. AI는 비밀번호를 묻거나 받지 않는다.
+- 비밀번호는 Windows 자격 증명 관리자의 공통 저장값(`AUTO-CA common`, `../common_login.py`)에만. 입력은 `automation\set_login.bat` 하나. AI는 비밀번호를 묻거나 받지 않는다.
 - 코드를 고치면 `test/run_e2e.py`(가짜 서버, 리눅스 `xvfb-run`) 통과 후 반영. 규칙을 바꾸면 이 파일과 README를 함께 고친다.
 
 ## 실행
