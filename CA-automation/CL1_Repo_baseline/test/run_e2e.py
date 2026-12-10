@@ -37,7 +37,7 @@ def overview(path):
 EXPECT = {  # CI ID: (① 저장소, ② Baseline)
     "CI-SYS1-01": ("OK", "OK"),
     "CI-SYS2-01": ("OK", "OK"),            # 공백/밑줄 차이 = 같은 이름
-    "CI-HWE1-01": ("OK", "OK"),            # ADCU50 vs ADCU50S (유사도 98% ≥ 90%)
+    "CI-HWE1-01": ("OK", "OK"),            # PRD50 vs PRD50S (유사도 98% ≥ 90%)
     "CI-SYS3-01": ("NOK", "OK"),            # Tracker 404 / Baseline 쪽 오타(Specifiction, 98%)
     "CI-SWE1-01": ("NOK", "OK"),            # 경로 Tracker 이름 다름, 다른 위치에 같은 이름 Tracker
     "CI-SWE6-01": ("OK", "NOK"),            # Baseline에 없음
@@ -48,7 +48,7 @@ EXPECT = {  # CI ID: (① 저장소, ② Baseline)
     "CI-SYS5-05": ("OK", "OK"),             # 하위 Tracker → 상위 이름 = CI name
     "CI-SYS5-06": ("OK", "OK"),             # 손자 Tracker → 최상위 이름 = CI name
     "CI-SYS4-03": ("NOK", "OK"),            # 하위 Tracker, 상위 이름도 다름
-    "CI-HWE4-03": ("Conditional OK", "OK"), # 'and Report'·ADUC 오타 → 88%
+    "CI-HWE4-03": ("Conditional OK", "OK"), # 'and Report'·DPR 오타 → 88%
 }
 
 print("=== doctor ===")
@@ -66,9 +66,9 @@ assert "1005" in ov["CI-SWE1-01"]["① 근거"], "다른 위치의 같은 이름
 assert "가장 비슷한" in ov["CI-SWE6-01"]["② 근거"] or "없음" in ov["CI-SWE6-01"]["② 근거"]
 assert ov["CI-SYS1-02"]["Category"] == "SWE.6"  # 병합 셀 → 위 행 값
 summ = [r for r in wb["요약"].iter_rows(values_only=True)]
-assert any(r[0] == "사용한 Baseline" and r[1] == "HKMC_ADCU50S_RS4FL_G_M_PBL_2026-11-19" for r in summ), summ
+assert any(r[0] == "사용한 Baseline" and r[1] == "OEM_PRD50S_PRJA_G_M_PBL_2026-11-19" for r in summ), summ
 bl = list(wb["Baseline"].iter_rows(values_only=True))[1:]
-assert len(bl) == 11 and bl[2][1] == "System Requirements Specification_ADCU50", bl
+assert len(bl) == 11 and bl[2][1] == "System Requirements Specification_PRD50", bl
 nok = list(wb["NOK"].iter_rows(values_only=True))[1:]
 assert len(nok) == 6, nok
 assert "상위 '" in ov["CI-SYS5-05"]["① 근거"] and "1101" in ov["CI-SYS5-06"]["① 근거"], ov["CI-SYS5-06"]

@@ -24,10 +24,10 @@ CIS = [  # (Category, CI ID, CI name, Repository, Path, PBL)
 ]
 
 TRACKERS = {100: ("A spec", "SYS1_A"), 101: ("A sub", "SYS1_AS"), 110: ("B spec", "SYS2_B"), 120: ("C top", "SYS5_C"),
-            121: ("C sub", "SYS5_CS"), 130: ("D spec", "SYS3_D"), 140: ("Hardware Thing Spec_ADCU-50S", "HWE1_E"), 150: ("F spec", "HWE2_F"),
+            121: ("C sub", "SYS5_CS"), 130: ("D spec", "SYS3_D"), 140: ("Hardware Thing Spec_PRD-50S", "HWE1_E"), 150: ("F spec", "HWE2_F"),
             160: ("H spec", "SWE4_H"), 700: ("Defect List", "DEF"),
             900: ("Review_A spec", "R_A"), 910: ("Review_B spec", "R_B"), 920: ("Review_C top", "R_C"),
-            940: ("Review_HW Thing Spec_ADCU-50S", "R_E"), 950: ("Review_F spec", "R_F"), 960: ("Review_H spec", "R_H"),
+            940: ("Review_HW Thing Spec_PRD-50S", "R_E"), 950: ("Review_F spec", "R_F"), 960: ("Review_H spec", "R_H"),
             930: ("Review_Z other", "R_Z")}
 TYPED = {100, 101, 110, 120, 121, 130, 140, 150, 160}
 TREE = [{"isFolder": True, "text": "SYS", "children": [

@@ -560,7 +560,7 @@ class _Tables(HTMLParser):
     def handle_endtag(self, tag):
         if tag in ("td", "th") and self.row is not None and self.cell is not None:
             txt = re.sub(r"\s+", " ", "".join(self.cell)).strip()
-            self.row["cells"].append(re.sub(r"\s+([_)\]])", r"\1", txt))  # 줄바꿈(<br>) 뒤 '_ADCU50' 앞 공백 제거
+            self.row["cells"].append(re.sub(r"\s+([_)\]])", r"\1", txt))  # 줄바꿈(<br>) 뒤 '_PRD50' 앞 공백 제거
             self.cell = None
         elif tag == "tr" and self.row is not None:
             if self.row["table"] is not None and (self.row["cells"] or self.row["links"]):
@@ -670,7 +670,7 @@ def project_trackers(cl, pid):
 
 def tracker_ancestors(cl, pid, tid):
     """등록 Tracker 위의 노드들 [(id, 이름)] — 가까운 상위부터 트리 최상단까지.
-    실측(2026-11-24): API 트리에서는 화면상 상위 Tracker(예: 'System Qualification Test Specfication_ADCU50')가
+    실측(2026-11-24): API 트리에서는 화면상 상위 Tracker(예: 'System Qualification Test Specfication_PRD50')가
     Tracker가 아닌 폴더처럼 표시될 수 있음 → 노드 종류와 무관하게 모든 상위 노드의 이름을 비교 대상으로 쓴다.
     트리를 못 읽으면 None, 트리에서 못 찾으면 []"""
     nodes = tracker_tree(cl, pid)

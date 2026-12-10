@@ -67,7 +67,7 @@ b = ov["CI-B"]
 assert b["Accepted 아님"] == 2 and b["별도 Status 수"] == "Obsolete 1 · Rejected 1", b
 assert "상위 'C top'" in ov["CI-C"]["① 근거"] and "Item 0건" in ov["CI-C"]["② 근거"], ov["CI-C"]
 assert "Review_D spec" in ov["CI-D"]["② 근거"], ov["CI-D"]
-assert ov["CI-E"]["Defect 수"] == 2 and "Review_HW Thing Spec_ADCU-50S" in ov["CI-E"]["Review Tracker"], ov["CI-E"]
+assert ov["CI-E"]["Defect 수"] == 2 and "Review_HW Thing Spec_PRD-50S" in ov["CI-E"]["Review Tracker"], ov["CI-E"]
 sn = rows(wb, "Status NOK")
 assert {(x[0], x[6]) for x in sn} == {("CI-B", "Draft"), ("CI-B", "In Review"), ("CI-C", "Draft")}, sn
 assert any(x[6] == "In Review" and x[7] == "●" for x in sn), "Type -- 표시"

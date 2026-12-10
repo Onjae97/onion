@@ -17,7 +17,7 @@
   "cl1": {
     "baseline": {
       "project_id": "000",
-      "keywords": ["ADCU50"],
+      "keywords": ["PRD50"],
       "name_must_contain": ["PBL"],
       "header_keyword": "산출물"
     },

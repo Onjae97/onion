@@ -19,20 +19,20 @@ def make_ci_list():
     for c, v in hdr.items(): ws[f"{c}3"] = v
     rows = [
         ("SYS.1", "CI-SYS1-01", "Stakeholder Requirements(FuSa)", "Codebeamer", f"{CB}/tracker/1001?view_id=-2", "PBL"),
-        ("SYS.2", "CI-SYS2-01", "System Requirements Specification_ADCU50", "Codebeamer", f"{CB}/tracker/1002", "PBL"),
-        ("HWE.1", "CI-HWE1-01", "Hardware Requirements Specification_ADCU50", "Codebeamer", f"{CB}/tracker/1003", "PBL"),
-        ("SYS.3", "CI-SYS3-01", "System Architectural Design Specification_ADCU50", "Codebeamer", f"{CB}/tracker/1999", "PBL"),
+        ("SYS.2", "CI-SYS2-01", "System Requirements Specification_PRD50", "Codebeamer", f"{CB}/tracker/1002", "PBL"),
+        ("HWE.1", "CI-HWE1-01", "Hardware Requirements Specification_PRD50", "Codebeamer", f"{CB}/tracker/1003", "PBL"),
+        ("SYS.3", "CI-SYS3-01", "System Architectural Design Specification_PRD50", "Codebeamer", f"{CB}/tracker/1999", "PBL"),
         ("SWE.1", "CI-SWE1-01", "Software Requirements Specification", "Codebeamer", f"{CB}/tracker/1004", "PBL"),
         ("SWE.6", "CI-SWE6-01", "Software Qualification Test Report", "Codebeamer", f"{CB}/tracker/1006", "PBL"),
         (None, "CI-SYS1-02", "Item Definition", "Confluence", "http://127.0.0.1:8201/pages/viewpage.action?pageId=555", "PBL"),
-        ("SWE.3", "CI-SWE3-01", "Source code", "Git", "ssh://git.example/adcu50.git", "PBL"),
+        ("SWE.3", "CI-SWE3-01", "Source code", "Git", "ssh://git.example/prd50.git", "PBL"),
         ("MAN.3", "CI-MAN3-01", "Project Plan", "Codebeamer", f"{CB}/tracker/1007", None),
         ("SUP.8", "CI-SUP8-01", "CM Plan", "Codebeamer", f"{CB}/tracker/1500", "PBL"),
         ("SYS.2", "CI-SYS2-02", "Concept Requirement Specification", "Codebeamer", "", "PBL"),
-        ("SYS.5", "CI-SYS5-05", "System Qualification Test Specfication_ADCU50", "Codebeamer", f"{CB}/tracker/1102", "PBL"),  # 하위
-        ("SYS.5", "CI-SYS5-06", "System Qualification Test Specfication_ADCU50", "Codebeamer", f"{CB}/tracker/1103", "PBL"),  # 손자
-        ("SYS.4", "CI-SYS4-03", "System Integration test Specification_ADCU50", "Codebeamer", f"{CB}/tracker/1202", "PBL"),  # 상위도 다름
-        ("HWE.4", "CI-HWE4-03", "Hardware Integration Test Specification_ADCU-50S", "Codebeamer", f"{CB}/tracker/1300", "PBL"),  # 88%
+        ("SYS.5", "CI-SYS5-05", "System Qualification Test Specfication_PRD50", "Codebeamer", f"{CB}/tracker/1102", "PBL"),  # 하위
+        ("SYS.5", "CI-SYS5-06", "System Qualification Test Specfication_PRD50", "Codebeamer", f"{CB}/tracker/1103", "PBL"),  # 손자
+        ("SYS.4", "CI-SYS4-03", "System Integration test Specification_PRD50", "Codebeamer", f"{CB}/tracker/1202", "PBL"),  # 상위도 다름
+        ("HWE.4", "CI-HWE4-03", "Hardware Integration Test Specification_PRD-50S", "Codebeamer", f"{CB}/tracker/1300", "PBL"),  # 88%
     ]
     for i, (cat, cid, name, repo, path, pbl) in enumerate(rows):
         n = 4 + i
@@ -43,12 +43,12 @@ def make_ci_list():
 
 
 CI_XLSX = make_ci_list()
-TRACKERS = {1001: "Stakeholder Requirements(FuSa)", 1002: "System Requirements Specification ADCU50",
-            1003: "Hardware Requirements Specification_ADCU50S", 1004: "SW Test Plan",
+TRACKERS = {1001: "Stakeholder Requirements(FuSa)", 1002: "System Requirements Specification PRD50",
+            1003: "Hardware Requirements Specification_PRD50S", 1004: "SW Test Plan",
             1005: "Software Requirements Specification", 1006: "Software Qualification Test Report", 1007: "Project Plan"}
-TRACKERS.update({1101: "System Qualification Test Specfication_ADCU50", 1102: "HDA4-STC-D002-Function", 1103: "HDA4-STC-D002-Sub",
-                 1201: "Integration Test Plan", 1202: "Test Cases (All) (SyITS)_ADCU50",
-                 1300: "Hardware Integration Test Specification and Report_ADUC-50S"})
+TRACKERS.update({1101: "System Qualification Test Specfication_PRD50", 1102: "SYSX-STC-D002-Function", 1103: "SYSX-STC-D002-Sub",
+                 1201: "Integration Test Plan", 1202: "Test Cases (All) (SyITS)_PRD50",
+                 1300: "Hardware Integration Test Specification and Report_DPR-50S"})
 TREE = [{"isFolder": True, "text": "SWE", "children": [{"trackerId": t} for t in TRACKERS if t < 1100]},  # 실측: Tracker 노드는 번호만
         {"isFolder": True, "text": "SYS.5", "children": [{"trackerId": 1101, "children": [
             {"trackerId": 1102, "children": [{"trackerId": 1103}]}]}]},
@@ -56,22 +56,22 @@ TREE = [{"isFolder": True, "text": "SWE", "children": [{"trackerId": t} for t in
         {"isFolder": True, "text": "HWE.4", "children": [{"trackerId": 1300}]}]
 
 DESC_ROWS = [("Stakeholder Requirements(FuSa)", "v3.0"), ("Item Definition", "v5.0"),
-             ("System Requirements Specification_ADCU50", "v2.5"), ("System Architectural Design Specifiction_ADCU50", "v2.1"),
-             ("Hardware Requirements Specification_ADCU50S", "v3.0"), ("Software Requirements Specification", "v2.3"),
+             ("System Requirements Specification_PRD50", "v2.5"), ("System Architectural Design Specifiction_PRD50", "v2.1"),
+             ("Hardware Requirements Specification_PRD50S", "v3.0"), ("Software Requirements Specification", "v2.3"),
              ("Source code", "-"), ("Concept Requirement Specification", "v2.9"),
-             ("System Qualification Test Specfication_ADCU50", "v7.0"), ("System Integration test Specification_ADCU50", "v1.0"),
-             ("Hardware Integration Test Specification_ADCU-50S", "v3.0")]
-DESC_HTML = ("<table class='propertyTable'><tr><td>Name:</td><td><a href='/cb/doc/9705300'>HKMC_ADCU50S_RS4FL_G_M_PBL_2026-11-19</a></td>"
+             ("System Qualification Test Specfication_PRD50", "v7.0"), ("System Integration test Specification_PRD50", "v1.0"),
+             ("Hardware Integration Test Specification_PRD-50S", "v3.0")]
+DESC_HTML = ("<table class='propertyTable'><tr><td>Name:</td><td><a href='/cb/doc/9705300'>OEM_PRD50S_PRJA_G_M_PBL_2026-11-19</a></td>"
              "<td>Description:</td><td><div class='wiki'><table><tr><th>PBL Baseline 대상 산출물</th><th>산출물 버전</th></tr>"
-             + "".join(f"<tr><td>{n.replace('_', '<br>_', 1) if 'ADCU' in n else n}</td><td>{v}</td></tr>" for n, v in DESC_ROWS)
+             + "".join(f"<tr><td>{n.replace('_', '<br>_', 1) if 'PRD' in n else n}</td><td>{v}</td></tr>" for n, v in DESC_ROWS)
              + "</table></div></td></tr></table>")
 DESC_WIKI = "|| PBL Baseline 대상 산출물 || 산출물 버전 ||\n" + "\n".join(f"| {n} | {v} |" for n, v in DESC_ROWS[:3])
 
 BASELINES = [  # (이름, 문서 번호) — 화면 순서 = 최신이 위
-    ("HKMC_ADCU50_RS4FL_G_SWQT_2026-11-20_", 9800000),      # 더 최신이지만 PBL 아님 → 선택되면 안 됨
-    ("HKMC_ADCU60_RS4FL_PBL_2026-11-21", 9900000),          # 다른 제품 → 선택되면 안 됨
-    ("HKMC_ADCU50S_RS4FL_G_M_PBL_2026-11-19", 9705300),
-    ("HKMC_ADCU50S_RS4FL_G_P2.1_PBL_2026-10-16_Temp3", 9600000),
+    ("OEM_PRD50_PRJA_G_SWQT_2026-11-20_", 9800000),      # 더 최신이지만 PBL 아님 → 선택되면 안 됨
+    ("OEM_PRD60_PRJA_PBL_2026-11-21", 9900000),          # 다른 제품 → 선택되면 안 됨
+    ("OEM_PRD50S_PRJA_G_M_PBL_2026-11-19", 9705300),
+    ("OEM_PRD50S_PRJA_G_P2.1_PBL_2026-10-16_Temp3", 9600000),
 ]
 
 
@@ -164,7 +164,7 @@ class Cb(H):
         if not STATE["cb"]:
             self.send_response(302); self.send_header("Location", "/cb/login.spr"); self.end_headers(); return
         if p == "/cb/api/v3/projects/171":
-            return self.send(200, {"id": 171, "name": "HKMC_RS4PE"})
+            return self.send(200, {"id": 171, "name": "OEM_PRJB"})
         m = re.fullmatch(r"/cb/api/v3/trackers/(\d+)", p)
         if m:
             t = int(m.group(1))

@@ -17,7 +17,7 @@
    - `confluence.base`, `confluence.ci_list_page_id` — 추적성 도구의 config.json과 같은 값
    - `codebeamer.base` — 예: `https://codebeamer.회사주소/cb`
    - `cl1.baseline.project_id` — Baselines 화면 주소 `/cb/project/171/baselines`의 **171**
-   - `cl1.baseline.keywords` — Baselines 화면 검색어 (`["ADCU50"]`, 대소문자 무관)
+   - `cl1.baseline.keywords` — Baselines 화면 검색어 (`["PRD50"]`, 대소문자 무관)
    - `cl1.baseline.name_must_contain` — 이름에 꼭 들어가야 하는 말 (기본 `["PBL"]`, 아래 참고)
 2. `setup.bat` → (선택) `..\set_login.bat`(automation 폴더) → `doctor.bat`
    - `automation\set_login.bat`으로 저장한 공통 ID/PW를 씁니다
@@ -44,7 +44,7 @@
 - **이름 비교**: 대소문자·공백·기호·줄바꿈 차이는 같은 이름(100%). 철자 유사도 **90% 이상 OK / 80~90% Conditional OK(사람 확인) / 80% 미만 NOK**. Overview `① 유사도`·`② 유사도` 열에 표시. Baseline 항목은 다른 CI가 정확히 차지한 것이면 유사 일치 후보에서 제외(비슷한 이름의 다른 산출물에 잘못 걸리지 않게)
 
 ### 왜 `name_must_contain: ["PBL"]` 인가
-`adcu50`으로 검색하면 Tracker Baseline(예: `..._SWQT_...`)도 함께 나옵니다. 이것이 더 최근이면 대상 산출물 표가 없어 전부 NOK가 됩니다.
+`prd50`으로 검색하면 Tracker Baseline(예: `..._SWQT_...`)도 함께 나옵니다. 이것이 더 최근이면 대상 산출물 표가 없어 전부 NOK가 됩니다.
 그래서 이름에 `PBL`이 든 Baseline 중 최신을 씁니다. 다른 규칙이 필요하면 config에서 바꾸세요 (빈 목록 `[]` = 검색어만).
 
 ## 결과 엑셀
