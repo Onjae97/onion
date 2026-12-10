@@ -1,5 +1,7 @@
 # CL3 점검 — Status · Verification Review · Defect 해결 (v1.0)
 
+> **로그인·서버 주소는 모든 도구 공통 (2026-12-10~)** — 로그인 정보는 `automation\set_login.bat` 한 번만 입력, 서버 주소(Confluence·Codebeamer·Jira·CI List 페이지)는 `automation\servers.json` 한 파일. 저장 확인: `python ..\common_login.py --show`
+
 체크리스트 **CL3** 자동화. CI list의 CI마다 세 가지를 확인합니다.
 
 | 확인 | 내용 | NOK |
@@ -69,7 +71,7 @@ CL1·CL2·CL6과는 **별개 도구**입니다. 설정·로그인 세션·결과
 |---|---|
 | ② Review Tracker를 못 찾음 / 엉뚱한 것을 찾음 | Overview '② 근거'의 '가장 비슷한 Review Tracker' 확인 → 이름 규칙이 다르면 Claude에게 알려 주기 |
 | ③ Defect가 안 잡힘 | OK가 아닌 CI는 `state\debug\<CI ID>_review_*.json`이 자동 저장됨 → Claude에게 CI ID 알려 주기 |
-| Jira 로그인 실패 | Jira ID/PW가 다르면 `set_login.bat`에서 Jira만 다르게 저장 |
+| Jira 로그인 실패 | Jira ID/PW가 다르면 `automation\set_login.bat`에서 Jira만 다르게 저장 |
 | 그 밖의 문제 | `../CL1_Repo_baseline/README.md`의 '문제가 생기면' 표와 같음 (로그인·DRM·브라우저) |
 
 ## 파일 구성

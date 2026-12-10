@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AUTO-001 추적성 — 항목 1개 · Tracker별 탭 (v1.0)
+AUTO-001 추적성 — 항목 1개 · Tracker별 / 장별 탭 (v1.2)
 
 CL6_Traceability(전체 Gap Matrix)와 같은 판정 규칙으로, CI 하나만 골라
 최상위 Tracker와 하위 Tracker를 검사하고 **Tracker마다 탭**으로 미추적 Item을 보여준다.
@@ -12,7 +12,11 @@ CL6_Traceability(전체 Gap Matrix)와 같은 판정 규칙으로, CI 하나만 
 판정 로직은 ../CL6_Traceability/traceability.py 를 그대로 불러 쓴다 (이 파일에서 규칙을 바꾸지 않음).
 원칙: 읽기 전용(GET) · 조회 실패 = 확인불가 · 결과는 항상 새 파일.
 
+v1.2: Tracker가 1개뿐인 CI(예: SYS.3_01)는 Tracker 안 최상위 Item(문서 보기의 1, 2, 3 … 장)별로 탭을 나눔.
+      모든 탭에 장·위치(장 > 절)·Item 이름 열 추가. 판정·숫자는 그대로 (다시 묶기만 함).
+
 사용:   python traceability_bytracker.py                 # 목록에서 고르기
+        python traceability_bytracker.py --group chapter # 장별 탭 강제 (tracker = Tracker별, 기본 auto)
         python traceability_bytracker.py --ci SYS5_05    # 바로 지정 (일부만 입력해도 하나로 좁혀지면 됨)
 """
 import argparse
@@ -22,7 +26,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "1.1"
+VERSION = "1.2"
 HERE = Path(__file__).resolve().parent
 STATE = HERE / "state"
 
@@ -108,12 +112,160 @@ def check_one(cl, ci, exclude, sample, scope_mode):
         tr.cb_items = orig
     items = got.get("items") or []
     in_scope = {t["id"] for t in r.get("trackers") or []}
-    r["item_tracker"], r["item_type"] = {}, {}
+    r["item_tracker"], r["item_type"], r["item_name"] = {}, {}, {}
     for it in items:
         t = str((it.get("tracker") or {}).get("id") or "")
         r["item_tracker"][it["id"]] = t if t in in_scope else r.get("scope_root", "")  # CL6 tid_of와 동일
         r["item_type"][it["id"]] = tr.type_of(it)
+        r["item_name"][it["id"]] = it.get("name") or ""
+    r["_items"] = items
     return r
+
+
+# =====================================================================
+# 2-1. 장(Chapter) — Tracker 안 최상위 Item (문서 보기의 1, 2, 3 …)
+# =====================================================================
+NO_CHAPTER = "__none__"
+
+
+def _ref_list(v):
+    if isinstance(v, list):
+        return v
+    if isinstance(v, dict):
+        for k in ("itemRefs", "items", "references", "children"):
+            if isinstance(v.get(k), list):
+                return v[k]
+    return []
+
+
+def _rid(x):
+    try:
+        return int(x.get("id") if isinstance(x, dict) else x)
+    except (TypeError, ValueError):
+        return None
+
+
+def tracker_roots(cl, tid, page_size=500):
+    """Tracker 최상위 Item (순서대로). 실패하면 None."""
+    out, page = [], 1
+    while True:
+        ok, v = cl.get_many([f"/api/v3/trackers/{tid}/children?page={page}&pageSize={page_size}"])[0]
+        if not ok:
+            return None
+        refs = _ref_list(v)
+        out += [i for i in (_rid(x) for x in refs) if i is not None]
+        total = v.get("total") if isinstance(v, dict) else None
+        if not refs or not total or len(out) >= total:
+            return out
+        page += 1
+
+
+def build_outline(cl, r, exclude):
+    """Item → 장(최상위 Item)·위치(장 > 절 …)·아웃라인 순서. 추가 조회: Tracker마다 최상위 목록 1번 (+필요 시 제목 Item의 children)."""
+    items = r.get("_items") or []
+    byid = {int(it["id"]): it for it in items}
+    parent, kids = {}, {}
+
+    def add_children(pid, refs):
+        lst = [i for i in (_rid(c) for c in refs or []) if i is not None]
+        if lst:
+            kids[pid] = lst
+            for c in lst:
+                parent.setdefault(c, pid)
+    for iid, it in byid.items():
+        p = _rid(it.get("parent")) if it.get("parent") else None
+        if p:
+            parent[iid] = p
+        add_children(iid, it.get("children"))
+
+    roots, note = {}, []
+    for ti in r.get("trackers") or []:
+        rl = tracker_roots(cl, ti["id"])
+        if rl is None:
+            note.append(f"{ti['name']}: 최상위 목록 조회 실패 → 부모 없는 Item을 장으로 봄")
+            rl = sorted(i for i, it in byid.items() if i not in parent and r["item_tracker"].get(i) == ti["id"])
+        roots[ti["id"]] = rl
+    root_set = {i for rl in roots.values() for i in rl}
+
+    def chain(iid):
+        seen, x = [], iid
+        while x is not None and x not in seen:
+            seen.append(x)
+            if x in root_set:
+                return seen[::-1]
+            x = parent.get(x)
+        return None
+
+    # Item 목록에 children이 없어서 부모를 모르는 경우 → 제목(Folder·Information) Item의 children을 조회해 보완
+    if any(chain(i) is None for i in byid):
+        heads = [i for i, it in byid.items() if i not in kids and tr.is_excluded(it, exclude)]
+        if heads:
+            tr.log(f"   장 구성 확인: 제목 Item {len(heads)}개의 하위 목록 조회")
+            for i, (ok, v) in zip(heads, cl.get_many([f"/api/v3/items/{i}/children?page=1&pageSize=500" for i in heads])):
+                if ok:
+                    add_children(i, _ref_list(v))
+
+    num, chap, path, order = {}, {}, {}, {}
+    for tid, rl in roots.items():
+        for k, rid in enumerate(rl, 1):
+            num[rid] = str(k)
+
+    def number(x):
+        if x in num:
+            return num[x]
+        p = parent.get(x)
+        if p is None:
+            return ""
+        pn, sib = number(p), kids.get(p) or []
+        num[x] = f"{pn}.{sib.index(x) + 1}" if pn and x in sib else ""
+        return num[x]
+
+    def label(x):
+        n, nm = number(x), (byid.get(x) or {}).get("name") or ""
+        return f"{n} {nm}".strip() if n else (nm or str(x))
+    lost = 0
+    for iid in byid:
+        c = chain(iid)
+        if c is None:
+            chap[iid], path[iid], order[iid] = NO_CHAPTER, "(위치 확인불가)", ((10 ** 9,), iid)
+            lost += 1
+            continue
+        chap[iid] = c[0]
+        path[iid] = " > ".join(label(x) for x in c[:-1]) or "(장 제목)"
+        order[iid] = (tuple(int(p) if p.isdigit() else 0 for p in (number(iid) or "0").split(".")), iid)
+    if lost:
+        note.append(f"위치(장)를 찾지 못한 Item {lost}개 → '(위치 확인불가)'로 모음")
+    chapters = []  # (tracker id, root id) 트리 순서
+    for ti in r.get("trackers") or []:
+        for rid in roots.get(ti["id"], []):
+            chapters.append({"tid": ti["id"], "root": rid, "label": label(rid), "tab": f"{int(num[rid]):02d} " + ((byid.get(rid) or {}).get("name") or str(rid)),
+                             "name": (byid.get(rid) or {}).get("name") or str(rid)})
+    if lost:
+        chapters.append({"tid": "", "root": NO_CHAPTER, "label": "(위치 확인불가)", "tab": "위치 확인불가", "name": "위치 확인불가"})
+    return {"chapter": chap, "path": path, "order": order, "chapters": chapters, "note": " / ".join(note)}
+
+
+def chapter_stats(r, ol, exclude):
+    """장별 전체·제외·분모·미추적·확인불가 (CL6 판정 결과를 장으로 다시 묶기만 함)"""
+    unl, unk, only_ex = set(r["unlinked"]), set(r["unknown"]), set(r.get("only_excluded") or [])
+    st = {c["root"]: {"total": 0, "excluded": 0, "denom": 0, "unlinked": 0, "unknown": 0, "only_ex": 0, "ids": []}
+          for c in ol["chapters"]}
+    for it in r.get("_items") or []:
+        iid = it["id"]
+        s = st.setdefault(ol["chapter"].get(int(iid), NO_CHAPTER),
+                          {"total": 0, "excluded": 0, "denom": 0, "unlinked": 0, "unknown": 0, "only_ex": 0, "ids": []})
+        s["total"] += 1
+        if tr.is_excluded(it, exclude):
+            s["excluded"] += 1
+        elif iid in unk:
+            s["unknown"] += 1
+        else:
+            s["denom"] += 1
+            if iid in unl:
+                s["unlinked"] += 1
+                s["ids"].append(iid)
+                s["only_ex"] += iid in only_ex
+    return st
 
 
 # =====================================================================
@@ -122,20 +274,21 @@ def check_one(cl, ci, exclude, sample, scope_mode):
 RESERVED = {"overview", "검수", "확인불가", "실행정보"}
 
 
-def tab_names(trackers):
+def tab_names(labels):
+    """labels: [(key, 표시 이름)] → {key: 탭 이름(31자, 중복·금지문자 처리)}"""
     names, used = {}, set(RESERVED)
-    for n, ti in enumerate(trackers, 1):
-        base = re.sub(r"[\\/?*\[\]:]", "_", f"{n:02d} {ti['name'] or ti['key'] or ti['id']}").strip()[:31]
+    for key, text in labels:
+        base = re.sub(r"[\\/?*\[\]:]", "_", text).strip()[:31]
         name, k = base, 2
         while name.lower() in used:
             name = base[:28] + f"_{k}"
             k += 1
         used.add(name.lower())
-        names[ti["id"]] = name
+        names[key] = name
     return names
 
 
-def build_workbook(r, meta, cb_base):
+def build_workbook(r, meta, cb_base, ol=None, group="tracker", exclude=frozenset()):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter, quote_sheetname
@@ -158,7 +311,15 @@ def build_workbook(r, meta, cb_base):
             cell.hyperlink, cell.font = url, LINK
 
     trackers = r.get("trackers") or []
-    names = tab_names(trackers)
+    names = tab_names([(ti["id"], f"{n:02d} {ti['name'] or ti['key'] or ti['id']}") for n, ti in enumerate(trackers, 1)])
+    ol = ol or {"chapter": {}, "path": {}, "order": {}, "chapters": [], "note": ""}
+    chap_label = {c["root"]: c["label"] for c in ol["chapters"]}
+    multi = len(trackers) > 1
+    if group == "chapter":
+        tno = {ti["id"]: n for n, ti in enumerate(trackers, 1)}
+        cnames = tab_names([(c["root"], (f"{tno.get(c['tid'], 0):02d}-" if multi and c["tid"] else "") + c["tab"])
+                            for c in ol["chapters"]])
+        cst = chapter_stats(r, ol, exclude)
     unl, unset, only_ex = set(r["unlinked"]), set(r.get("unset") or []), set(r.get("only_excluded") or [])
     by_t = {}
     for iid in r["unlinked"]:
@@ -176,7 +337,9 @@ def build_workbook(r, meta, cb_base):
             ("상태", r["status"]),
             ("분모(판정대상)", r["denom"] if ok else None), ("미추적", len(unl) if ok else None),
             ("커버리지(%)", cov), ("제외(Folder/Information)", r["excluded"] if ok else None),
-            ("확인불가", len(r["unknown"])), ("전체 Item", r["total"] if ok else None), ("Tracker 수", len(trackers))]
+            ("확인불가", len(r["unknown"])), ("전체 Item", r["total"] if ok else None), ("Tracker 수", len(trackers)),
+            ("탭 나누기", "장(Tracker 안 최상위 Item)별" if group == "chapter" else "Tracker별"),
+            ("장 구성 메모", ol.get("note") or "-")]
     for i, (k, v) in enumerate(info, 1):
         ov.cell(i, 1, k).font = BOLD
         ov.cell(i, 2, v)
@@ -184,7 +347,7 @@ def build_workbook(r, meta, cb_base):
             link(ov.cell(i, 2), r["path"])
         elif k == "검사 범위(최상위 Tracker)" and r.get("scope_root"):
             link(ov.cell(i, 2), f"{cb_base}/tracker/{r['scope_root']}", f"{r.get('scope_name', '')} ({r['scope_root']})")
-        elif k == "범위 메모" and r.get("scope_note"):
+        elif k in ("범위 메모", "장 구성 메모") and v and v != "-":
             ov.cell(i, 2).fill = YEL
         elif k == "미추적" and unl:
             ov.cell(i, 2).fill = RED
@@ -193,65 +356,112 @@ def build_workbook(r, meta, cb_base):
         elif k == "상태" and (not ok or r["unknown"]):
             ov.cell(i, 2).fill = GRAY
 
-    # (2) Tracker별 요약 — Sheet 열을 누르면 해당 Tracker 탭으로 이동
+    def item_rows(ws, ids, tcol_w):
+        ids = sorted(ids, key=lambda i: ol["order"].get(int(i), ((10 ** 9,), i)))
+        for k, iid in enumerate(ids, 1):
+            note = " · ".join(x for x in ("Type 미지정(--)" if iid in unset else "",
+                                          "Folder/Information에만 연결" if iid in only_ex else "") if x)
+            tid = r["item_tracker"].get(iid, "")
+            ws.append([k, r["ciId"], r["ciName"], r["author"], None,
+                       chap_label.get(ol["chapter"].get(int(iid))) or ("(위치 확인불가)" if ol["chapters"] else None),
+                       ol["path"].get(int(iid)), None, r["item_name"].get(iid) or None,
+                       r["item_type"].get(iid) or None, note or None])
+            x = ws.max_row
+            link(ws.cell(x, 5), f"{cb_base}/tracker/{tid}", tname.get(tid, tid))
+            link(ws.cell(x, 8), f"{cb_base}/issue/{iid}", tr.item_label(r, iid))
+            if note:
+                ws.cell(x, 11).fill = YEL
+        if ids:
+            ws.auto_filter.ref = f"A2:K{ws.max_row}"
+        return len(ids)
+
+    tname = {ti["id"]: f"{ti['name']} ({ti['id']})" for ti in trackers}
+    tcols = ["No", "CI ID", "CI name", "Author", "Tracker", "장", "위치(장 > 절 …)", "Item ID", "Item 이름", "유형", "비고"]
+    tw = [6, 18, 30, 12, 34, 30, 50, 20, 50, 16, 26]
     h = len(info) + 2
-    cols = ["No", "Sheet", "Tracker", "Key", "전체 Item", "제외", "분모", "미추적", "커버리지(%)", "확인불가",
-            "Type 미지정(--)", "미추적 중 Type 미지정(--)", "미추적 중 Folder/Information에만 연결"]
-    header(ov, h, cols, [26, 30, 42, 18, 10, 8, 10, 9, 12, 10, 14, 18, 22])
-    tot = [0] * 6
-    for n, ti in enumerate(trackers, 1):
-        ids = set(by_t.get(ti["id"], []))
-        row = [n, None, None, ti["key"], ti["total"], ti["excluded"], ti["denom"], ti["unlinked"],
-               tr.coverage(ti["denom"], ti["unlinked"]), ti["unknown"] or None,
-               ti.get("unset") if ti.get("has_type") else "(Type 필드 없음)",
-               ti.get("unset_unlinked") if ti.get("has_type") else None, len(ids & only_ex) or None]
-        ov.append(row)
-        x = ov.max_row
-        link(ov.cell(x, 2), f"#{quote_sheetname(names[ti['id']])}!A1", names[ti["id"]])
-        link(ov.cell(x, 3), f"{cb_base}/tracker/{ti['id']}", f"{ti['name']} ({ti['id']})")
-        ov.cell(x, 9).number_format = "0.0"
-        if ti["unlinked"]:
-            ov.cell(x, 8).fill = RED
-        if ti.get("unset_unlinked"):
-            ov.cell(x, 12).fill = YEL
-        for j, v in enumerate((ti["total"], ti["excluded"], ti["denom"], ti["unlinked"], ti["unknown"], len(ids & only_ex))):
-            tot[j] += v or 0
-    ov.append(["합계", None, None, None, tot[0], tot[1], tot[2], tot[3], tr.coverage(tot[2], tot[3]), tot[4] or None,
-               None, None, tot[5] or None])
-    for j in range(1, len(cols) + 1):
+
+    if group == "chapter":
+        # (2) 장별 요약 — Sheet 열을 누르면 해당 장 탭으로 이동
+        cols = ["No", "Sheet", "Tracker", "장", "전체 Item", "제외", "분모", "미추적", "커버리지(%)", "확인불가",
+                "미추적 중 Folder/Information에만 연결"]
+        header(ov, h, cols, [26, 30, 42, 40, 10, 8, 10, 9, 12, 10, 22])
+        tot = [0] * 6
+        for n, c in enumerate(ol["chapters"], 1):
+            s = cst.get(c["root"]) or {}
+            ov.append([n, None, None, None, s.get("total"), s.get("excluded"), s.get("denom"), s.get("unlinked"),
+                       tr.coverage(s.get("denom"), s.get("unlinked")), s.get("unknown") or None, s.get("only_ex") or None])
+            x = ov.max_row
+            link(ov.cell(x, 2), f"#{quote_sheetname(cnames[c['root']])}!A1", cnames[c["root"]])
+            if c["tid"]:
+                link(ov.cell(x, 3), f"{cb_base}/tracker/{c['tid']}", tname.get(c["tid"], c["tid"]))
+            if c["root"] != NO_CHAPTER:
+                link(ov.cell(x, 4), f"{cb_base}/issue/{c['root']}", c["label"])
+            else:
+                ov.cell(x, 4, c["label"]).fill = YEL
+            ov.cell(x, 9).number_format = "0.0"
+            if s.get("unlinked"):
+                ov.cell(x, 8).fill = RED
+            for j, k in enumerate(("total", "excluded", "denom", "unlinked", "unknown", "only_ex")):
+                tot[j] += s.get(k) or 0
+        ov.append(["합계", None, None, None, tot[0], tot[1], tot[2], tot[3], tr.coverage(tot[2], tot[3]), tot[4] or None,
+                   tot[5] or None])
+        # (3) 장마다 탭
+        for c in ol["chapters"]:
+            s = cst.get(c["root"]) or {}
+            ws = wb.create_sheet(cnames[c["root"]])
+            cv = tr.coverage(s.get("denom"), s.get("unlinked"))
+            ws.cell(1, 1, f"{c['label']} · {tname.get(c['tid'], '')} · 분모 {s.get('denom', 0)} · 미추적 {s.get('unlinked', 0)}"
+                          f" · 커버리지 {str(cv) + '%' if cv is not None else '-'}"
+                          + (f" · 확인불가 {s['unknown']}" if s.get("unknown") else "")).font = BOLD
+            link(ws.cell(1, 12), "#Overview!A1", "← Overview")
+            header(ws, 2, tcols, tw)
+            ws.freeze_panes = "A3"
+            if not item_rows(ws, s.get("ids") or [], tw):
+                ws.append(["", "미추적 Item 없음" if s.get("denom") or s.get("unknown") else "판정 대상 Item 없음"])
+    else:
+        # (2) Tracker별 요약 — Sheet 열을 누르면 해당 Tracker 탭으로 이동
+        cols = ["No", "Sheet", "Tracker", "Key", "전체 Item", "제외", "분모", "미추적", "커버리지(%)", "확인불가",
+                "Type 미지정(--)", "미추적 중 Type 미지정(--)", "미추적 중 Folder/Information에만 연결"]
+        header(ov, h, cols, [26, 30, 42, 18, 10, 8, 10, 9, 12, 10, 14, 18, 22])
+        tot = [0] * 6
+        for n, ti in enumerate(trackers, 1):
+            ids = set(by_t.get(ti["id"], []))
+            row = [n, None, None, ti["key"], ti["total"], ti["excluded"], ti["denom"], ti["unlinked"],
+                   tr.coverage(ti["denom"], ti["unlinked"]), ti["unknown"] or None,
+                   ti.get("unset") if ti.get("has_type") else "(Type 필드 없음)",
+                   ti.get("unset_unlinked") if ti.get("has_type") else None, len(ids & only_ex) or None]
+            ov.append(row)
+            x = ov.max_row
+            link(ov.cell(x, 2), f"#{quote_sheetname(names[ti['id']])}!A1", names[ti["id"]])
+            link(ov.cell(x, 3), f"{cb_base}/tracker/{ti['id']}", f"{ti['name']} ({ti['id']})")
+            ov.cell(x, 9).number_format = "0.0"
+            if ti["unlinked"]:
+                ov.cell(x, 8).fill = RED
+            if ti.get("unset_unlinked"):
+                ov.cell(x, 12).fill = YEL
+            for j, v in enumerate((ti["total"], ti["excluded"], ti["denom"], ti["unlinked"], ti["unknown"], len(ids & only_ex))):
+                tot[j] += v or 0
+        ov.append(["합계", None, None, None, tot[0], tot[1], tot[2], tot[3], tr.coverage(tot[2], tot[3]), tot[4] or None,
+                   None, None, tot[5] or None])
+        # (3) Tracker마다 탭
+        for ti in trackers:
+            ws = wb.create_sheet(names[ti["id"]])
+            ws.cell(1, 1, f"{ti['name']} ({ti['id']}) · key {ti['key'] or '-'} · 분모 {ti['denom']} · "
+                          f"미추적 {ti['unlinked']} · 커버리지 {str(tr.coverage(ti['denom'], ti['unlinked'])) + '%' if ti['denom'] else '-'}"
+                          + (f" · 확인불가 {ti['unknown']}" if ti["unknown"] else "")).font = BOLD
+            link(ws.cell(1, 12), "#Overview!A1", "← Overview")
+            header(ws, 2, tcols, tw)
+            ws.freeze_panes = "A3"
+            if not item_rows(ws, by_t.get(ti["id"], []), tw):
+                ws.append(["", "미추적 Item 없음" if ti["denom"] or ti["unknown"] else "판정 대상 Item 없음"])
+    for j in range(1, ov.max_column + 1):
         ov.cell(ov.max_row, j).font = BOLD
     ov.cell(ov.max_row, 9).number_format = "0.0"
     ov.freeze_panes = ov.cell(h + 1, 1)
 
-    # (3) Tracker마다 탭 — 미추적 Item (CL6 Category 탭과 같은 열 + Tracker·유형)
-    tcols = ["No", "CI ID", "CI name", "Author", "Tracker", "Item ID", "유형", "비고"]
-    for ti in trackers:
-        ws = wb.create_sheet(names[ti["id"]])
-        ws.cell(1, 1, f"{ti['name']} ({ti['id']}) · key {ti['key'] or '-'} · 분모 {ti['denom']} · "
-                      f"미추적 {ti['unlinked']} · 커버리지 {str(tr.coverage(ti['denom'], ti['unlinked'])) + '%' if ti['denom'] else '-'}"
-                      + (f" · 확인불가 {ti['unknown']}" if ti["unknown"] else "")).font = BOLD
-        link(ws.cell(1, 9), "#Overview!A1", "← Overview")
-        header(ws, 2, tcols, [6, 22, 36, 12, 40, 24, 20, 30])
-        ws.freeze_panes = "A3"
-        ids = sorted(by_t.get(ti["id"], []))
-        for k, iid in enumerate(ids, 1):
-            note = " · ".join(x for x in ("Type 미지정(--)" if iid in unset else "",
-                                          "Folder/Information에만 연결" if iid in only_ex else "") if x)
-            ws.append([k, r["ciId"], r["ciName"], r["author"], None, None, r["item_type"].get(iid) or None, note or None])
-            x = ws.max_row
-            link(ws.cell(x, 5), f"{cb_base}/tracker/{ti['id']}", f"{ti['name']} ({ti['id']})")
-            link(ws.cell(x, 6), f"{cb_base}/issue/{iid}", tr.item_label(r, iid))
-            if note:
-                ws.cell(x, 8).fill = YEL
-        if ids:
-            ws.auto_filter.ref = f"A2:H{ws.max_row}"
-        else:
-            ws.append(["", "미추적 Item 없음" if ti["denom"] or ti["unknown"] else "판정 대상 Item 없음"])
-
     # (4) 검수 — 연결됨 판정 표본
     vf = wb.create_sheet("검수")
     header(vf, 1, ["표본 Item (연결됨 판정)", "Tracker", "API 연결 수", "유형", "확인 결과(사람 기입)"], [26, 40, 12, 20, 22])
-    tname = {ti["id"]: f"{ti['name']} ({ti['id']})" for ti in trackers}
     for iid, n, ty in r.get("sample", []):
         vf.append([None, tname.get(r["item_tracker"].get(iid), ""), n, ty, None])
         link(vf.cell(vf.max_row, 1), f"{cb_base}/issue/{iid}", tr.item_label(r, iid))
@@ -288,6 +498,8 @@ def find_config(arg):
 def main(argv=None, ask=input):
     ap = argparse.ArgumentParser(description="AUTO-001 추적성 — 항목 1개 Tracker별 탭")
     ap.add_argument("--ci", help="검사할 CI ID (생략하면 목록에서 고름)")
+    ap.add_argument("--group", choices=("auto", "tracker", "chapter"), default="auto",
+                    help="탭 나누기: chapter=장(Tracker 안 최상위 Item)별 / tracker=Tracker별 / auto(기본)=Item 있는 Tracker가 1개면 장별")
     ap.add_argument("--headless", action="store_true", help="브라우저 창 숨김 (로그인 저장된 뒤에만)")
     ap.add_argument("--config", help="설정 파일 (기본: 이 폴더 config.json → 없으면 CL6_Traceability/config.json)")
     a = ap.parse_args(argv)
@@ -295,6 +507,7 @@ def main(argv=None, ask=input):
     if not cfg_path.exists():
         raise ValueError("설정 파일(config.json)이 없습니다 — CL6_Traceability의 config.json을 쓰거나 이 폴더에 복사해 두세요.")
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    cfg = tr._common.apply_servers(cfg)  # 서버 주소: automation/servers.json
     STATE.mkdir(exist_ok=True)
     (STATE / "ci_list").mkdir(exist_ok=True)
     out_dir = HERE / cfg.get("output_dir", "output")
@@ -360,6 +573,23 @@ def main(argv=None, ask=input):
                     + (f" · 확인불가 {ti['unknown']}" if ti["unknown"] else ""))
             cov = tr.coverage(r["denom"], len(r["unlinked"]))
             log(f"④ {ci['ciId']} 분모 {r['denom']} · 미추적 {len(r['unlinked'])} · 커버리지 {cov if cov is not None else '-'}% · {r['status']}")
+
+            # ④-1 장(최상위 Item) 구성 — 미추적 Item이 어느 장·절에 있는지
+            group = a.group
+            if group == "auto":
+                group = "chapter" if sum(1 for ti in r.get("trackers") or [] if ti["total"]) <= 1 else "tracker"
+            ol = None
+            if r.get("_items"):
+                try:
+                    ol = build_outline(ccb, r, exclude)
+                    log(f"   장 {sum(1 for c in ol['chapters'] if c['root'] != NO_CHAPTER)}개 확인 → 탭 나누기: "
+                        + ("장별" if group == "chapter" else "Tracker별 (장·위치는 열로 표시)")
+                        + (f" — {ol['note']}" if ol["note"] else ""))
+                except ApiError as e:
+                    log(f"   장 구성 확인 실패({e}) → Tracker별 탭으로 만듭니다")
+                    ol, group = None, "tracker"
+            if ol is None:
+                group = "tracker"
         finally:
             ctx.close()
 
@@ -374,11 +604,14 @@ def main(argv=None, ask=input):
                    "tracker_only": "등록 Tracker만"}.get(scope, scope),
         "판정 규칙": "CL6_Traceability(전체 Gap Matrix)와 동일 — Folder·Information 제외 / Folder·Information이 아닌 상대와의 "
                      "연결 1개 이상 = 연결 / 상대가 모두 Folder·Information = 미추적 / 조회 실패·상대 확인 불가 = 확인불가",
-        "탭 구성": "Overview(CI 요약 + Tracker별 요약, Sheet 열 클릭 → 탭 이동) / Tracker마다 미추적 Item 탭 / 검수 / 확인불가",
+        "탭 구성": ("Overview(CI 요약 + 장별 요약, Sheet 열 클릭 → 탭 이동) / 장(Tracker 안 최상위 Item)마다 미추적 Item 탭 / 검수 / 확인불가"
+                  if group == "chapter" else
+                  "Overview(CI 요약 + Tracker별 요약, Sheet 열 클릭 → 탭 이동) / Tracker마다 미추적 Item 탭 / 검수 / 확인불가"),
+        "장 기준": "Codebeamer 문서 보기의 최상위 Item(1, 2, 3 …). 미추적 Item은 부모를 따라 올라가 속한 장에 넣음 — 판정·숫자는 그대로",
         "소요 시간": f"{time.time() - t0:.0f}초",
         "주의": "자동 생성 초안입니다. 공식 산출물 반영·저장은 담당자가 검토 후 직접 합니다.",
     }
-    wb = build_workbook(r, meta, cfg["codebeamer"]["base"])
+    wb = build_workbook(r, meta, cfg["codebeamer"]["base"], ol, group, exclude)
     safe = re.sub(r'[\\/:*?"<>|]', "_", ci["ciId"])
     out = out_dir / f"추적성_Tracker별_{cfg.get('project', '')}_{safe}_{time.strftime('%Y-%m-%d_%H%M%S')}.xlsx"
     wb.save(out)
@@ -400,6 +633,17 @@ if __name__ == "__main__":
     except (ApiError, ValueError) as e:
         log(f"✖ {e}")
         sys.exit(1)
+    except tr.ServerUnreachable as e:
+        log(f"✖ {e}")
+        sys.exit(3)
     except KeyboardInterrupt:
         log("중단됨")
         sys.exit(130)
+    except Exception as e:  # noqa  — 흔한 오류는 안내로, 모르는 오류는 원문 그대로
+        msg = tr.explain_error(e)
+        if not msg:
+            log("✖ 예상하지 못한 오류입니다. 아래 내용을 그대로 복사해 Claude에게 전달해 주세요.")
+            raise
+        log(f"✖ {msg}")
+        log(f"   (원래 오류: {str(e).strip().splitlines()[0][:200]})")
+        sys.exit(3)

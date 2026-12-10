@@ -33,7 +33,7 @@ AI 에이전트(Claude·Codex 등)가 이 도구를 실행·수정할 때 따르
 9. **Type 미지정(`--`) Item은 판정 대상에 포함**(화면 필터와 동일)하되 따로 표시 — Overview·Tracker별 `Type 미지정(--)`·`미추적 중 Type 미지정(--)` 열, Category 탭 `비고` 열. 미지정 = Type 필드(categories 또는 사용자 필드 'Type') 값 없음/Unset. typeName은 Type 필드가 아님. Tracker에 'Type' 필드가 없으면 집계하지 않음(`(Type 필드 없음)`). (사용자 결정 2026-11-20, 추후 변경 가능)
 
 ## 로그인
-- 저장된 ID/PW는 Windows 자격 증명 관리자(keyring, 서비스명 `AUTO-001 traceability`)에만 둔다. **파일·로그·채팅에 비밀번호를 쓰지 않는다.** AI는 비밀번호를 묻거나 받지 않는다.
+- 비밀번호는 Windows 자격 증명 관리자의 공통 저장값(`AUTO-CA common`, `../common_login.py`)에만. 입력은 `automation\set_login.bat` 하나. AI는 비밀번호를 묻거나 받지 않는다. **파일·로그·채팅에 비밀번호를 쓰지 않는다.**
 - 로그인 화면에서 password 입력칸과 같은 form의 텍스트칸을 찾아 입력 후 Enter. 실패 2회면 수동 로그인 안내로 전환.
 - 실행 중 401/로그인 화면 응답 → 재로그인 후 같은 묶음 재조회.
 

@@ -7,7 +7,7 @@ version: 1.0
 # CL3 점검 — Status · Verification Review · Defect 해결
 
 AI 에이전트(Claude·Codex 등)가 이 도구를 실행·수정할 때 따르는 규칙이다.
-CL1·CL2·CL6과 **별개로 관리**한다 — 코드·설정·state를 공유하지 않는다 (로그인 자격 증명만 다른 CL 저장값을 대체로 읽음). Item 조회·Type 판단·Tracker 범위 코드는 CL6에서 복사.
+CL1·CL2·CL6과 **별개로 관리**한다 — 코드·설정·state를 공유하지 않는다 (로그인 정보·서버 주소만 공통 `../common_login.py`·`../servers.json` 사용, 2026-12-10). Item 조회·Type 판단·Tracker 범위 코드는 CL6에서 복사.
 
 ## 판정 규칙
 1. CI list = Confluence CI List 페이지 첨부 중 **가장 최근 업로드된 엑셀**, 대상 = **PBL이 비어 있지 않은 CI 전부**.
@@ -30,7 +30,7 @@ CL1·CL2·CL6과 **별개로 관리**한다 — 코드·설정·state를 공유�
 ## 원칙
 - **조회 실패 = 확인불가.** **읽기 전용(GET).** **결과는 새 파일.** 공식 반영·서명은 사람이.
 - AI는 ASPICE 등급(N/P/L/F)을 판정하지 않는다.
-- 비밀번호는 Windows 자격 증명 관리자(`AUTO-CL3 status-review` → CL2 → CL1 → AUTO-001 순, Jira 없으면 Confluence 값)에만.
+- 비밀번호는 Windows 자격 증명 관리자의 공통 저장값(`AUTO-CA common`, `../common_login.py`)에만. 입력은 `automation\set_login.bat` 하나. AI는 비밀번호를 묻거나 받지 않는다.
 - 코드를 고치면 `test/run_e2e.py`(가짜 Confluence·Codebeamer·Jira) 통과 후 반영. 규칙을 바꾸면 이 파일과 README를 함께 고친다.
 
 ## 실측 확인 대기 (첫 실행 후 갱신)
